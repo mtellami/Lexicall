@@ -2,6 +2,8 @@
 
 # Lexicall
 
+[![Open the interactive walkthrough](https://img.shields.io/badge/Open%20the%20interactive%20walkthrough-0E7490?style=for-the-badge)](https://mtellami.github.io/Lexicall/)
+
 ## Description
 
 Lexicall translates natural-language requests into typed function calls

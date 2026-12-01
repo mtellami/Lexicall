@@ -6,23 +6,15 @@ import sys
 import time
 from pathlib import Path
 
-from src.decoder import MODELS, ConstrainedDecoder
+from src.decoder import ConstrainedDecoder
 from src.files import load_inputs, write_results
 from src.grammar import Grammar
 from src.models import FunctionCall
-from src.tokenizer import BPETokenizer
-
-
-def positive_integer(value: str) -> int:
-    """Parse a positive generation budget."""
-    number = int(value)
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be a positive integer")
-    return number
+from src.vocabulary import load_vocab
 
 
 def parser() -> argparse.ArgumentParser:
-    """Build the required command line and optional bonus controls."""
+    """Build the command line for the input and output paths."""
     cli = argparse.ArgumentParser(prog="Lexicall", description=__doc__)
     cli.add_argument("--functions_definition", type=Path,
                      default=Path(
@@ -33,10 +25,6 @@ def parser() -> argparse.ArgumentParser:
     cli.add_argument("--output", type=Path,
                      default=Path(
                          "data/output/function_calling_results.json"))
-    cli.add_argument("--model", choices=MODELS, default=MODELS[0])
-    cli.add_argument("--device", choices=("cpu", "cuda", "mps"))
-    cli.add_argument("--visualize", action="store_true")
-    cli.add_argument("--max-new-tokens", type=positive_integer, default=512)
     return cli
 
 
@@ -59,18 +47,11 @@ def main(argv: list[str] | None = None) -> int:
             os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
             from llm_sdk import Small_LLM_Model
 
-            print(f"Loading {options.model}...", file=sys.stderr)
-            sdk = Small_LLM_Model(model_name=options.model,
-                                  device=options.device,
-                                  trust_remote_code=False)
-            tokenizer = BPETokenizer.from_file(
-                sdk.get_path_to_tokenizer_file()
-            )
+            print("Loading Qwen/Qwen3-0.6B...", file=sys.stderr)
+            sdk = Small_LLM_Model(trust_remote_code=False)
             decoder = ConstrainedDecoder(
-                sdk=sdk, tokenizer=tokenizer,
+                sdk=sdk, pieces=load_vocab(sdk.get_path_to_vocab_file()),
                 grammar=grammar, definitions=definitions,
-                model=options.model, max_new_tokens=options.max_new_tokens,
-                visualize=options.visualize,
             )
             for index, request in enumerate(prompts, start=1):
                 try:

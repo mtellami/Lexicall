@@ -4,7 +4,7 @@
 
 ## Video walkthrough
 
-<a href="docs/lexicall-explainer.mp4"><img src="docs/lexicall-preview.gif" width="100%" alt="Play the Lexicall explainer"></a>
+<a href="https://mtellami.github.io/Lexicall/video.html"><img src="docs/lexicall-poster.jpg" width="100%" alt="Open the Lexicall explainer video player"></a>
 
 [![Open the interactive walkthrough](https://img.shields.io/badge/Open%20the%20interactive%20walkthrough-0E7490?style=for-the-badge)](https://mtellami.github.io/Lexicall/)
 

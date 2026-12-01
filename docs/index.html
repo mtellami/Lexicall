@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lexicall · From prompt to function call</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #11171c;
+        --panel: #182128;
+        --inset: #121b21;
+        --line: #34434d;
+        --text: #edf3f7;
+        --muted: #aebcc5;
+        --accent: #a2e8e9;
+        --accent-dim: #213c42;
+        --reject: #ffb7ad;
+        --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+        font-family: system-ui, sans-serif;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        background: radial-gradient(
+          ellipse at 48% 0%,
+          #203139 0%,
+          var(--page) 54rem
+        );
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        width: min(100% - 3rem, 67rem);
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: auto;
+        padding-block-start: clamp(1rem, 3vh, 2rem);
+      }
+      h1,
+      h2,
+      p,
+      ol,
+      figure,
+      blockquote,
+      pre {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(1.75rem, 4vw, 3.1rem);
+        font-weight: 650;
+        line-height: 1.03;
+        letter-spacing: -0.055em;
+      }
+      .overline {
+        margin-bottom: 0.45rem;
+        color: var(--accent);
+        font: 0.82rem var(--mono);
+      }
+      .intro {
+        margin-top: 0.5rem;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .pipeline {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 1.35rem;
+        padding: 0;
+        margin: 1.25rem 0 0.75rem;
+        list-style: none;
+      }
+      .pipeline li {
+        position: relative;
+        min-width: 0;
+      }
+      .pipeline li:not(:last-child)::after {
+        position: absolute;
+        top: 50%;
+        left: calc(100% + 0.29rem);
+        color: var(--muted);
+        content: "→";
+        transform: translateY(-50%);
+      }
+      button {
+        min-height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 0.55rem;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 4px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .pipeline button {
+        width: 100%;
+        height: 100%;
+        padding: 0.7rem 0.25rem;
+        font-size: 0.93rem;
+      }
+      .pipeline button.completed {
+        color: var(--accent);
+      }
+      .pipeline button[aria-current="step"] {
+        color: var(--accent);
+        background: var(--accent-dim);
+        border-color: var(--accent);
+        box-shadow: inset 0 -3px var(--accent);
+      }
+      .stage {
+        display: grid;
+        flex: 1 0 auto;
+        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+        min-height: 20.5rem;
+        gap: clamp(1rem, 3.8vw, 3rem);
+        padding: clamp(1rem, 2.5vw, 1.75rem);
+        border: 1px solid var(--line);
+        border-radius: 0.9rem;
+        background: var(--panel);
+      }
+      .stage-copy,
+      .stage-view {
+        min-width: 0;
+        align-self: center;
+      }
+      .stage-copy h2 {
+        font-size: clamp(1.55rem, 3.2vw, 2.3rem);
+        line-height: 1.13;
+        letter-spacing: -0.035em;
+      }
+      .stage-copy p {
+        margin-top: 0.85rem;
+        color: var(--muted);
+        line-height: 1.62;
+      }
+      .stage-copy .source {
+        margin-top: 1.25rem;
+        color: var(--accent);
+        font-size: 0.79rem;
+      }
+      .stage-view {
+        padding: clamp(0.85rem, 3vw, 1.4rem);
+        border: 1px solid var(--line);
+        border-radius: 0.65rem;
+        background: var(--inset);
+      }
+      .visual-title {
+        display: block;
+        margin-bottom: 0.85rem;
+        color: var(--accent);
+        font: 0.76rem/1.45 var(--mono);
+        letter-spacing: 0.055em;
+        overflow-wrap: anywhere;
+        text-transform: uppercase;
+      }
+      .visual-title.path {
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      blockquote {
+        margin-bottom: 1rem;
+        font-size: 1.25rem;
+        line-height: 1.38;
+      }
+      code,
+      pre {
+        font-family: var(--mono);
+        overflow-wrap: anywhere;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 0.88rem;
+        line-height: 1.55;
+      }
+      .caption {
+        margin-top: 0.85rem;
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.45;
+      }
+      .tokens {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .token {
+        display: grid;
+        min-width: 2.2rem;
+        gap: 0.25rem;
+        justify-items: center;
+        padding: 0.38rem 0.47rem;
+        border: 1px solid var(--line);
+        border-radius: 0.35rem;
+        background: var(--panel);
+      }
+      .token small {
+        color: var(--muted);
+        font: 0.72rem var(--mono);
+      }
+      mark {
+        background: var(--accent-dim);
+        color: var(--accent);
+      }
+      .candidates {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.86rem;
+      }
+      .candidates :is(th, td) {
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        padding: 0.48rem 0.38rem;
+      }
+      .candidates :is(th, td):first-child {
+        padding-left: 0;
+      }
+      .candidates th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .candidates td:nth-child(2) {
+        font-family: var(--mono);
+      }
+      .candidates .reject {
+        color: var(--reject);
+      }
+      .candidates .chosen {
+        color: var(--accent);
+      }
+      .prefix {
+        margin-bottom: 0.85rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .generated {
+        min-height: 3.3em;
+      }
+      mark {
+        border-radius: 0.12rem;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.55rem;
+        margin-bottom: 1rem;
+      }
+      .controls button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        padding: 0;
+      }
+      .controls button::before {
+        content: "";
+      }
+      .step-button::before {
+        width: 0.55rem;
+        height: 0.55rem;
+        border-top: 2px solid currentColor;
+        border-right: 2px solid currentColor;
+      }
+      #previous::before {
+        transform: translateX(1px) rotate(225deg);
+      }
+      #next::before {
+        transform: translateX(-1px) rotate(45deg);
+      }
+      #play {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #101e23;
+      }
+      #play::before {
+        width: 0.8rem;
+        height: 0.9rem;
+        background: currentColor;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        transform: translateX(1px);
+      }
+      #play[data-playing]::before {
+        width: 0.72rem;
+        background: transparent;
+        border-inline: 3px solid currentColor;
+        clip-path: none;
+        transform: none;
+      }
+      #play:hover {
+        background: #c0f6f3;
+      }
+      #position {
+        margin-inline-start: auto;
+        color: var(--muted);
+        font: 0.82rem var(--mono);
+      }
+      @media (min-width: 48.01rem) and (max-height: 700px) {
+        main {
+          padding-block-start: 0.75rem;
+        }
+        h1 {
+          font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+        }
+        .pipeline {
+          margin-block: 0.8rem 0.55rem;
+        }
+        .controls {
+          margin-bottom: 0.65rem;
+        }
+        .stage {
+          min-height: 18rem;
+          padding: 1rem 1.5rem;
+        }
+        .stage-view {
+          padding: 0.85rem 1rem;
+        }
+        .visual-title {
+          margin-bottom: 0.55rem;
+        }
+        .candidates :is(th, td) {
+          padding-block: 0.32rem;
+        }
+      }
+      @media (max-width: 48rem) {
+        main {
+          width: calc(100% - 2rem);
+          padding-block-start: 1rem;
+        }
+        .pipeline {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0.55rem;
+          margin-block: 0.85rem 0.55rem;
+        }
+        .pipeline li::after {
+          display: none;
+        }
+        .stage {
+          grid-template-columns: 1fr;
+          align-content: center;
+          min-height: 0;
+          gap: 0.75rem;
+          padding: 0.85rem;
+        }
+        .stage-copy p {
+          margin-top: 0.55rem;
+          line-height: 1.45;
+        }
+        .stage-copy .source {
+          margin-top: 0.65rem;
+        }
+        .controls {
+          margin-bottom: 0.65rem;
+        }
+        .visual-title {
+          margin-bottom: 0.55rem;
+        }
+        .prefix {
+          margin-bottom: 0.55rem;
+          padding-bottom: 0.5rem;
+        }
+        .candidates :is(th, td) {
+          padding-block: 0.32rem;
+        }
+      }
+      @media (max-width: 25rem) {
+        main {
+          width: calc(100% - 1.5rem);
+        }
+        #position {
+          margin-inline-start: 0;
+        }
+        pre,
+        .candidates {
+          font-size: 0.8rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="overline">Lexicall</p>
+        <h1>From prompt to function call</h1>
+        <p class="intro">
+          See how local Qwen inference and Lexicall’s JSON grammar turn a prompt into a call.
+        </p>
+      </header>
+
+      <nav aria-label="Processing stages">
+        <ol class="pipeline">
+          <li><button type="button" aria-current="step">Input</button></li>
+          <li><button type="button">Tokenizer</button></li>
+          <li><button type="button">Local model</button></li>
+          <li><button type="button">Grammar</button></li>
+          <li><button type="button">Append</button></li>
+          <li><button type="button">Output</button></li>
+        </ol>
+      </nav>
+
+      <div class="controls" role="group" aria-label="Playback">
+        <button
+          type="button"
+          class="step-button"
+          id="previous"
+          aria-label="Previous"
+          title="Previous"
+          disabled
+        ></button>
+        <button
+          type="button"
+          id="play"
+          aria-label="Play animation"
+          title="Play animation"
+        ></button>
+        <button
+          type="button"
+          class="step-button"
+          id="next"
+          aria-label="Next"
+          title="Next"
+        ></button>
+        <span id="position">Step 1 of 6</span>
+      </div>
+
+      <section class="stage" aria-labelledby="stage-title">
+        <div class="stage-copy">
+          <h2 id="stage-title" aria-live="polite">Build the model’s context</h2>
+          <p id="stage-description">
+            Lexicall reads the prompt and the available function definitions
+            from two JSON files. It combines them with instructions to select a
+            function and extract its arguments.
+          </p>
+          <p class="source">
+            <code id="stage-source">src/files.py · src/decoder.py</code>
+          </p>
+        </div>
+        <div class="stage-view" id="stage-view">
+          <span class="visual-title">User prompt</span>
+          <blockquote>What is the sum of 2 and 3?</blockquote>
+          <span class="visual-title">Function catalog excerpt</span>
+          <pre><code>fn_add_numbers(a: number, b: number)
+fn_greet(name: string)</code></pre>
+        </div>
+      </section>
+
+      <noscript
+        ><p class="caption">
+          Enable JavaScript to play the walkthrough.
+        </p></noscript
+      >
+    </main>
+
+    <script>
+      const promptText = "What is the sum of 2 and 3?";
+      const inputTokens = [
+        ["What", 3838],
+        [" is", 374],
+        [" the", 279],
+        [" sum", 2629],
+        [" of", 315],
+        [" ", 220],
+        ["2", 17],
+        [" and", 323],
+        [" ", 220],
+        ["3", 18],
+        ["?", 30],
+      ];
+      const callPrefix = '{"name":"fn_add_numbers","parameters":{"a":';
+      const continuation = ["2", ',"', "b", '":', "3", "}}"];
+      const candidates = [
+        {
+          token: '"',
+          score: "9.2",
+          status: "Rejected · string",
+          style: "reject",
+        },
+        {
+          token: "true",
+          score: "8.4",
+          status: "Rejected · boolean",
+          style: "reject",
+        },
+        {
+          token: "2",
+          score: "7.1",
+          status: "Selected · number",
+          style: "chosen",
+        },
+        {
+          token: "-",
+          score: "5.3",
+          status: "Legal · number prefix",
+          style: "",
+        },
+      ];
+      const result = {
+        prompt: promptText,
+        ...JSON.parse(callPrefix + continuation.join("")),
+      };
+
+      const view = document.getElementById("stage-view");
+      const initialView = view.innerHTML;
+      const title = document.getElementById("stage-title");
+      const description = document.getElementById("stage-description");
+      const source = document.getElementById("stage-source");
+      const playButton = document.getElementById("play");
+      const previousButton = document.getElementById("previous");
+      const nextButton = document.getElementById("next");
+      const position = document.getElementById("position");
+      const stageButtons = [...document.querySelectorAll(".pipeline button")];
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      );
+
+      function node(tag, content, className) {
+        const element = document.createElement(tag);
+        if (content !== undefined) element.textContent = content;
+        if (className) element.className = className;
+        return element;
+      }
+
+      function label(text) {
+        return node("span", text, "visual-title");
+      }
+
+      function codeBlock(text, className) {
+        const block = node("pre", undefined, className);
+        block.append(node("code", text));
+        return block;
+      }
+
+      function tokenView() {
+        const tokens = node("div", undefined, "tokens");
+        for (const [piece, id] of inputTokens) {
+          const tile = node("span", undefined, "token");
+          tile.append(
+            node("code", piece.replaceAll(" ", "␠")),
+            node("small", id),
+          );
+          tokens.append(tile);
+        }
+        return [
+          label("Qwen tokenizer · user prompt excerpt"),
+          tokens,
+          node(
+            "p",
+            "Each tile shows a text piece above its token ID. ␠ represents a space.",
+            "caption",
+          ),
+        ];
+      }
+
+      function scoresView(masked) {
+        const table = node("table", undefined, "candidates");
+        table.setAttribute(
+          "aria-label",
+          masked ? "Masked example logits" : "Example logits",
+        );
+        const heading = table.createTHead().insertRow();
+        const body = table.createTBody();
+        for (const column of masked
+          ? ["Token", "Logit", "Grammar decision"]
+          : ["Token", "Logit"]) {
+          const cell = node("th", column);
+          cell.scope = "col";
+          heading.append(cell);
+        }
+        for (const candidate of candidates) {
+          const row = body.insertRow();
+          row.insertCell().append(node("code", candidate.token));
+          row.insertCell().textContent =
+            masked && candidate.style === "reject" ? "−∞" : candidate.score;
+          if (masked)
+            row
+              .insertCell()
+              .append(node("span", candidate.status, candidate.style));
+        }
+        return [
+          label("Current JSON prefix · argument a"),
+          codeBlock(callPrefix, "prefix"),
+          label(
+            masked
+              ? "Scores after grammar checks"
+              : "Illustrative next-token scores",
+          ),
+          table,
+        ];
+      }
+
+      function generationView() {
+        const progress = node("pre", undefined, "generated");
+        const code = node(
+          "code",
+          callPrefix + continuation.slice(0, revealed - 1).join(""),
+        );
+        code.append(node("mark", continuation[revealed - 1]));
+        progress.append(code);
+        return [
+          label(
+            revealed === continuation.length
+              ? "Complete function call"
+              : "Growing JSON prefix",
+          ),
+          progress,
+          node("p", "Score → Check → Append ↺", "caption"),
+        ];
+      }
+
+      const stages = [
+        {
+          title: title.textContent,
+          description: description.textContent,
+          source: source.textContent,
+          view: () => {
+            view.innerHTML = initialView;
+          },
+        },
+        {
+          title: "Turn text into token IDs",
+          description:
+            "The byte-pair tokenizer splits the full chat context, including instructions and the catalog, into vocabulary pieces. The model receives their numeric IDs.",
+          source: "src/tokenizer.py",
+          view: () => view.replaceChildren(...tokenView()),
+        },
+        {
+          title: "Score the next token locally",
+          description:
+            "The SDK runs Qwen3-0.6B locally with PyTorch and returns scores for the next token. Here the model has already chosen fn_add_numbers and is about to fill in a.",
+          source: "llm_sdk · get_logits_from_input_ids()",
+          view: () => view.replaceChildren(...scoresView(false)),
+        },
+        {
+          title: "Mask tokens that break the schema",
+          description:
+            "Argument a requires a number. A quote starts a string, and true is a boolean. Lexicall rejects both and selects 2, the highest-scoring legal token.",
+          source: "src/decoder.py · src/grammar.py",
+          view: () => view.replaceChildren(...scoresView(true)),
+        },
+        {
+          title: "Append the choice and repeat",
+          description:
+            "Lexicall appends the selected token and uses the updated context for the next model call. The highlighted chunk is the latest addition. Lexicall can also fill in syntax when the grammar allows only one continuation. This sequence is shortened.",
+          source: "src/decoder.py · generate()",
+          view: () => view.replaceChildren(...generationView()),
+        },
+        {
+          title: "Validate and write the result",
+          description:
+            "Lexicall parses the completed call, checks its name and arguments against the catalog, and attaches the original prompt. The output file contains an array with one call per prompt.",
+          source: "src/models.py · src/files.py",
+          view: () =>
+            view.replaceChildren(
+              node(
+                "span",
+                "data/output/function_calling_results.json",
+                "visual-title path",
+              ),
+              codeBlock(JSON.stringify([result], null, 2)),
+            ),
+        },
+      ];
+
+      let step = 0;
+      let playing = false;
+      let revealed = continuation.length;
+      let timer;
+      const appendStep = 4;
+
+      function render() {
+        const stage = stages[step];
+        title.textContent = stage.title;
+        description.textContent = stage.description;
+        source.textContent = stage.source;
+        stage.view();
+        for (const animation of view.getAnimations()) animation.cancel();
+        if (!reducedMotion.matches) {
+          view.animate(
+            [
+              { opacity: 0.55, transform: "translateY(6px)" },
+              { opacity: 1, transform: "translateY(0)" },
+            ],
+            { duration: 280, easing: "ease-out" },
+          );
+        }
+        stageButtons.forEach((button, index) => {
+          if (index === step) button.setAttribute("aria-current", "step");
+          else button.removeAttribute("aria-current");
+          button.classList.toggle("completed", index < step);
+        });
+        position.textContent = `Step ${step + 1} of ${stages.length}`;
+        previousButton.disabled = step === 0;
+        nextButton.disabled = step === stages.length - 1;
+        syncPlayButton();
+      }
+
+      function syncPlayButton() {
+        const label = playing
+          ? "Pause"
+          : step === stages.length - 1
+            ? "Replay animation"
+            : step === 0
+              ? "Play animation"
+              : "Resume animation";
+        playButton.setAttribute("aria-label", label);
+        playButton.title = label;
+        playButton.toggleAttribute("data-playing", playing);
+      }
+
+      function stopPlayback() {
+        clearTimeout(timer);
+        playing = false;
+        syncPlayButton();
+      }
+
+      function goTo(index) {
+        step = index;
+        revealed = playing && !reducedMotion.matches ? 1 : continuation.length;
+        render();
+      }
+
+      function queuePlayback() {
+        if (!playing) return;
+        const building = step === appendStep && revealed < continuation.length;
+        timer = setTimeout(
+          () => {
+            if (building) {
+              revealed = reducedMotion.matches
+                ? continuation.length
+                : revealed + 1;
+              stages[appendStep].view();
+            } else {
+              goTo(step + 1);
+            }
+            if (step === stages.length - 1) stopPlayback();
+            else queuePlayback();
+          },
+          building ? 460 : 3900,
+        );
+      }
+
+      function jumpTo(index) {
+        stopPlayback();
+        goTo(index);
+      }
+
+      stageButtons.forEach((button, index) =>
+        button.addEventListener("click", () => jumpTo(index)),
+      );
+      previousButton.addEventListener("click", () => jumpTo(step - 1));
+      nextButton.addEventListener("click", () => jumpTo(step + 1));
+      playButton.addEventListener("click", () => {
+        if (playing) {
+          stopPlayback();
+          return;
+        }
+        playing = true;
+        if (step === stages.length - 1) goTo(0);
+        syncPlayButton();
+        queuePlayback();
+      });
+    </script>
+  </body>
+</html>

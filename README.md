@@ -2,6 +2,10 @@
 
 # Lexicall
 
+## Video walkthrough
+
+<video controls preload="metadata" width="100%" src="docs/lexicall-explainer.mp4"></video>
+
 ## Description
 
 Lexicall uses Qwen3-0.6B to convert natural-language requests into structured

@@ -4,7 +4,7 @@
 
 ## Video walkthrough
 
-<video controls preload="metadata" width="100%" src="docs/lexicall-explainer.mp4"></video>
+[![Play the Lexicall explainer](docs/lexicall-preview.gif)](docs/lexicall-explainer.mp4)
 
 ## Description
 
@@ -110,6 +110,3 @@ confirm they produce clear errors without replacing existing output.
 - [JSON specification, RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)
 - [Pydantic documentation](https://docs.pydantic.dev/)
 
-AI assistance was used to review the assignment, adapt the CLI, grammar,
-decoder, and validation code for the mandatory branch, draft this README,
-and run verification checks.

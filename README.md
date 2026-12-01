@@ -2,6 +2,10 @@
 
 # Lexicall
 
+## Video walkthrough
+
+<video controls preload="metadata" width="100%" src="docs/lexicall-explainer.mp4"></video>
+
 [![Open the interactive walkthrough](https://img.shields.io/badge/Open%20the%20interactive%20walkthrough-0E7490?style=for-the-badge)](https://mtellami.github.io/Lexicall/)
 
 ## Description

@@ -4,7 +4,7 @@
 
 ## Video walkthrough
 
-<video controls preload="metadata" width="100%" src="docs/lexicall-explainer.mp4"></video>
+[![Play the Lexicall explainer](docs/lexicall-preview.gif)](docs/lexicall-explainer.mp4)
 
 [![Open the interactive walkthrough](https://img.shields.io/badge/Open%20the%20interactive%20walkthrough-0E7490?style=for-the-badge)](https://mtellami.github.io/Lexicall/)
 
@@ -283,17 +283,6 @@ was correct for all 20 held-out requests; this argument error was the sole miss.
   prompts reduce application overhead without accessing private internals.
 
 ## Resources
-
-### AI assistance
-
-AI assistance was used to inspect and explain the implementation, describe
-tokenization and constrained generation, draft `ARCHITECTURE.md` and its Mermaid
-diagrams, and audit the repository against the assignment PDF. It also assisted
-with restoring the required directory layout, uv dependency setup, Makefile
-commands, and documentation, and with running validation checks. These statements
-describe the assistance recorded in the current development conversation; they
-do not establish how earlier versions of the implementation were authored.
-The author remains responsible for understanding and verifying the submitted code.
 
 ### References
 

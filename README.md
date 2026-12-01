@@ -4,7 +4,7 @@
 
 ## Video walkthrough
 
-[![Play the Lexicall explainer](docs/lexicall-preview.gif)](docs/lexicall-explainer.mp4)
+<a href="docs/lexicall-explainer.mp4"><img src="docs/lexicall-preview.gif" width="100%" alt="Play the Lexicall explainer"></a>
 
 ## Description
 
